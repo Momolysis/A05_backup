@@ -3,23 +3,30 @@ package com.comp301.a05iterators;
 import java.util.*;
 
 public class ProximityIterator implements Iterator<Driver> {
-  private Iterator<Driver> allDrivers;
-  private Position clientP;
-  private int range;
-  private Driver pending;
+  private final Iterator<Driver> allDrivers;
+  private final Position clientPos;
+  private final int range;
+  private Driver nextDriver;
 
   public ProximityIterator(Iterable<Driver> driversPool, Position clientPosition, int proximityRange) {
+    if (driversPool == null || clientPosition == null) {
+      throw new IllegalArgumentException();
+    }
     this.allDrivers = driversPool.iterator();
-    this.clientP = clientPosition;
+    this.clientPos = clientPosition;
     this.range = proximityRange;
+    this.nextDriver = null;
   }
 
-  private void loadNext() {
-    if (pending != null) return;
+  private void findNext() {
+    if (nextDriver != null) {
+      return;
+    }
     while (allDrivers.hasNext()) {
       Driver d = allDrivers.next();
-      if (clientP.getManhattanDistanceTo(d.getVehicle().getPosition()) <= range) {
-        pending = d;
+      int dist = clientPos.getManhattanDistanceTo(d.getVehicle().getPosition());
+      if (dist <= range) {
+        nextDriver = d;
         break;
       }
     }
@@ -27,15 +34,17 @@ public class ProximityIterator implements Iterator<Driver> {
 
   @Override
   public boolean hasNext() {
-    loadNext();
-    return pending != null;
+    findNext();
+    return nextDriver != null;
   }
 
   @Override
   public Driver next() {
-    if (!hasNext()) throw new NoSuchElementException();
-    Driver tmp = pending;
-    pending = null;
-    return tmp;
+    if (!hasNext()) {
+      throw new NoSuchElementException();
+    }
+    Driver d = nextDriver;
+    nextDriver = null;
+    return d;
   }
 }
