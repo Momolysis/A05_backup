@@ -3,68 +3,68 @@ package com.comp301.a05iterators;
 import java.util.*;
 
 public class ExpandingProximityIterator implements Iterator<Driver> {
-  private Iterable<Driver> pool;
-  private Position clientPos;
-  private int step;
-  private int curRange;
-  private Set<Driver> used;
-  private Driver nextDriver;
-  private boolean currentlyActive;
+  private final Iterable<Driver> pool;
+  private final Position clientP;
+  private final int step;
+  private int curLimit;
+  private final Set<Driver> visited;
+  private Driver pending;
+  private boolean stillSearching;
 
   public ExpandingProximityIterator(Iterable<Driver> driversPool, Position clientPosition, int expansionStep) {
     this.pool = driversPool;
-    this.clientPos = clientPosition;
+    this.clientP = clientPosition;
     this.step = expansionStep;
-    this.curRange = 1;
-    this.used = new HashSet<>();
-    this.nextDriver = null;
-    this.currentlyActive = true;
+    this.curLimit = 1;
+    this.visited = new HashSet<>();
+    this.pending = null;
+    this.stillSearching = true;
   }
 
-  private void findNext() {
-    if (nextDriver != null) {
+  private void loadNext() {
+    if (pending != null || !stillSearching) {
       return;
     }
+
+    boolean found = false;
+
     Iterator<Driver> it = pool.iterator();
-    Driver maybe = null;
     while (it.hasNext()) {
       Driver d = it.next();
-      if (used.contains(d)) {
+      if (visited.contains(d)) {
         continue;
       }
-      Position pos = d.getVehicle().getPosition();
-      int dist = clientPos.getManhattanDistanceTo(pos);
-      boolean inRange = dist <= curRange;
-      boolean tooClose = dist <= curRange - step;
+      int dist = clientP.getManhattanDistanceTo(d.getVehicle().getPosition());
 
-      if (inRange && !tooClose) {
-        maybe = d;
-        used.add(d);
+      if ((curLimit == 1 && dist <= 1) ||
+          (curLimit > 1 && dist <= curLimit && dist > curLimit - step)) {
+        pending = d;
+        visited.add(d);
+        found = true;
         break;
       }
     }
-    if (maybe != null) {
-      nextDriver = maybe;
-    }
-    boolean anyLeft = false;
-    for (Driver d : pool) {
-      if (!used.contains(d)) {
-        anyLeft = true;
-        break;
+
+    if (!found) {
+      boolean hasUnvisited = false;
+      for (Driver d : pool) {
+        if (!visited.contains(d)) {
+          hasUnvisited = true;
+          break;
+        }
       }
-    }
-    if (anyLeft) {
-      curRange += step;
-      findNext();
-    } else {
-      currentlyActive = false;
+      if (hasUnvisited) {
+        curLimit += step;
+      } else {
+        stillSearching = false;
+      }
     }
   }
 
   @Override
   public boolean hasNext() {
-    findNext();
-    return nextDriver != null;
+    loadNext();
+    return pending != null;
   }
 
   @Override
@@ -72,16 +72,8 @@ public class ExpandingProximityIterator implements Iterator<Driver> {
     if (!hasNext()) {
       throw new NoSuchElementException();
     }
-    Driver d = nextDriver;
-    nextDriver = null;
-    return d;
+    Driver result = pending;
+    pending = null;
+    return result;
   }
 }
-
-
-
-
-
-
-
-
