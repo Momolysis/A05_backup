@@ -3,77 +3,75 @@ package com.comp301.a05iterators;
 import java.util.*;
 
 public class ExpandingProximityIterator implements Iterator<Driver> {
-  private final Iterable<Driver> pool;
-  private final Position clientP;
+  private final List<Driver> drivers;
+  private final Position clientPos;
   private final int step;
-  private int curLimit;
-  private final Set<Driver> visited;
+  private int range;
+  private final Set<Driver> used;
   private Driver pending;
-  private boolean stillSearching;
 
-  public ExpandingProximityIterator(Iterable<Driver> driversPool, Position clientPosition, int expansionStep) {
-    this.pool = driversPool;
-    this.clientP = clientPosition;
-    this.step = expansionStep;
-    this.curLimit = 1;
-    this.visited = new HashSet<>();
+  public ExpandingProximityIterator(Iterable<Driver> pool, Position pos, int step) {
+    if (pool == null || pos == null) {
+      throw new IllegalArgumentException();
+    }
+    this.drivers = new ArrayList<>();
+    for (Driver d : pool) {
+      this.drivers.add(d);
+    }
+    this.clientPos = pos;
+    this.step = step;
+    this.range = 1;
+    this.used = new HashSet<>();
     this.pending = null;
-    this.stillSearching = true;
   }
 
-  private void loadNext() {
-    if (pending != null || !stillSearching) {
-      return;
-    }
+  private void findNext() {
+    if (pending != null) return;
 
     boolean found = false;
+    int maxDist = Integer.MAX_VALUE;
 
-    Iterator<Driver> it = pool.iterator();
-    while (it.hasNext()) {
-      Driver d = it.next();
-      if (visited.contains(d)) {
-        continue;
-      }
-      int dist = clientP.getManhattanDistanceTo(d.getVehicle().getPosition());
-
-      if ((curLimit == 1 && dist <= 1) ||
-          (curLimit > 1 && dist <= curLimit && dist > curLimit - step)) {
-        pending = d;
-        visited.add(d);
-        found = true;
-        break;
-      }
-    }
-
-    if (!found) {
-      boolean hasUnvisited = false;
-      for (Driver d : pool) {
-        if (!visited.contains(d)) {
-          hasUnvisited = true;
+    while (!found && !drivers.isEmpty()) {
+      for (Driver d : drivers) {
+        if (used.contains(d)) continue;
+        int dist = clientPos.getManhattanDistanceTo(d.getVehicle().getPosition());
+        if ((range == 1 && dist <= 1) ||
+            (range > 1 && dist <= range && dist > range - step)) {
+          pending = d;
+          used.add(d);
+          found = true;
           break;
         }
+        if (dist < maxDist) {
+          maxDist = dist;
+        }
       }
-      if (hasUnvisited) {
-        curLimit += step;
-      } else {
-        stillSearching = false;
+
+      if (!found) {
+        boolean allUsed = true;
+        for (Driver d : drivers) {
+          if (!used.contains(d)) {
+            allUsed = false;
+            break;
+          }
+        }
+        if (allUsed) break;
+        range += step;
       }
     }
   }
 
   @Override
   public boolean hasNext() {
-    loadNext();
+    findNext();
     return pending != null;
   }
 
   @Override
   public Driver next() {
-    if (!hasNext()) {
-      throw new NoSuchElementException();
-    }
-    Driver result = pending;
+    if (!hasNext()) throw new NoSuchElementException();
+    Driver d = pending;
     pending = null;
-    return result;
+    return d;
   }
 }
